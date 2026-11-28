@@ -116,6 +116,36 @@ add_custom_command(
   VERBATIM
 )
 
+# Generate the type-library import header (tlh) in one serialized build step:
+# COM/import.h #includes it instead of re-running #import. Every #import
+# re-writes the generated header in the object directory, and parallel
+# compiles of translation units from the same source directory race on that
+# write (fatal error C1082: Permission denied).
+configure_file(
+  ${mpm_source_dir}/shared/mpm-tlh-import.cpp.in
+  ${CMAKE_CURRENT_BINARY_DIR}/mpm-tlh-import.cpp
+  @ONLY
+)
+
+add_custom_command(
+  OUTPUT
+    ${mpm_binary_dir}/COM/${mpm_tlb_name}.tlh
+  COMMAND
+    ${CMAKE_CXX_COMPILER} /nologo /TP /EHsc /c
+      /I ${mpm_binary_dir}/include
+      /Fo${mpm_binary_dir}/COM/mpm-tlh-import.obj
+      ${CMAKE_CURRENT_BINARY_DIR}/mpm-tlh-import.cpp
+  DEPENDS
+    ${mpm_binary_dir}/include/${mpm_tlb_name}.tlb
+    ${CMAKE_CURRENT_BINARY_DIR}/mpm-tlh-import.cpp
+  VERBATIM
+)
+
+list(APPEND
+  generated_mpm_com_sources
+  ${mpm_binary_dir}/COM/${mpm_tlb_name}.tlh
+)
+
 add_custom_target(gen-mpm-com
   DEPENDS
     ${generated_mpm_com_sources}
